@@ -7,7 +7,7 @@
   "sdk": "^1.0.0",
   "id": "mick51_ble_bridge",
   "name": "BLE Bridge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "summary": "Edit installed mod settings over Bluetooth LE with a 4-digit PIN and automatic flight lockout.",
   "description": "Runs a standalone Bluetooth LE GATT bridge alongside Wi-Fi mods (such as Screen Cast or Airdrop). Protects access with a 4-digit PIN and rate limiting, exposes the installed settings schema (excluding secrets), writes changes through tinkerglass's single config writer, and automatically disables Bluetooth whenever a connected aircraft's motors are running.",
   "authors": [
