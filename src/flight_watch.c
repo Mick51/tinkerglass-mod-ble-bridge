@@ -7,6 +7,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -141,5 +142,24 @@ __attribute__((visibility("default"))) int tg_mod_init(const tg_host *host) {
     }
     __atomic_store_n(&g_host, host, __ATOMIC_RELEASE);
     TG_LOG(host, TG_INFO, "flight watch ready (sock=%d)", g_sock);
+
+    /* Déclenchement asynchrone et détaché de autostart au boot sans bloquer dji_glasses ni créer de zombie */
+    pid_t pid = fork();
+    if (pid == 0) {
+        if (fork() == 0) {
+            setsid();
+            freopen("/dev/null", "r", stdin);
+            freopen("/dev/null", "w", stdout);
+            freopen("/dev/null", "w", stderr);
+            sleep(3);
+            execl("/vendor/tinkerglass/current/mods/mick51_ble_bridge/bin/ble_bridge",
+                  "ble_bridge", "autostart", (char *)NULL);
+            _exit(127);
+        }
+        _exit(0);
+    } else if (pid > 0) {
+        waitpid(pid, NULL, 0);
+    }
+
     return 0;
 }

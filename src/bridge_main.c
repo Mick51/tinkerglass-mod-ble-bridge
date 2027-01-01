@@ -38,6 +38,7 @@
 #define BLE_SYS_LOG_CHUNK      65536
 #define BLE_SYS_LOG_OVERLAP    384
 #define BLE_SYS_LOG_MAX_SCAN   (2 * 1024 * 1024)
+#define BLE_BIN_DEFAULT        "/vendor/tinkerglass/current/mods/mick51_ble_bridge/bin/ble_bridge"
 
 typedef enum {
     ST_READY = 0,
@@ -116,6 +117,20 @@ static void write_atomic(const char *path, mode_t mode, const char *text) {
     else unlink(tmp);
 }
 
+static void set_persistent_enabled(int enabled) {
+    mkdirs(BLE_DATA_DIR, 0771);
+    write_atomic(BLE_ENABLED_FILE, 0644, enabled ? "1\n" : "0\n");
+}
+
+static int get_persistent_enabled(void) {
+    FILE *f = fopen(BLE_ENABLED_FILE, "r");
+    if (!f) return 0;
+    char buf[16] = "";
+    size_t r = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    if (r == 0) return 0;
+    return (buf[0] == '1') ? 1 : 0;
+}
 static void write_state_pid(pid_t pid) {
     if (pid <= 1) return;
     char buf[32];
@@ -1154,12 +1169,22 @@ static int stop_running(void) {
 
 static int spawn_daemon(const char *self) {
     mkdirs(BLE_RUN_DIR, 0771);
+    signal(SIGCHLD, SIG_DFL);
+
+    const char *bin = (self && access(self, X_OK) == 0) ? self : BLE_BIN_DEFAULT;
+
     pid_t pid = fork();
-    if (pid < 0) return -1;
+    if (pid < 0) {
+        ble_logf("E", "spawn_daemon: fork failed: %s", strerror(errno));
+        return -1;
+    }
     if (pid == 0) {
         (void)setsid();
         pid_t p2 = fork();
-        if (p2 < 0) _exit(1);
+        if (p2 < 0) {
+            ble_logf("E", "spawn_daemon: second fork failed: %s", strerror(errno));
+            _exit(1);
+        }
         if (p2 > 0) _exit(0);
         int dn = open("/dev/null", O_RDWR | O_CLOEXEC);
         if (dn >= 0) {
@@ -1168,16 +1193,23 @@ static int spawn_daemon(const char *self) {
             dup2(dn, STDERR_FILENO);
             close(dn);
         }
-        char *argv[] = { (char *)self, "daemon", NULL };
-        execv(self, argv);
+        char *argv[] = { (char *)bin, "daemon", NULL };
+        execv(bin, argv);
+        ble_logf("E", "spawn_daemon: execv(%s) failed: %s", bin, strerror(errno));
         _exit(127);
     }
     int st = 0;
-    while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
-    if (!WIFEXITED(st) || WEXITSTATUS(st) != 0) return -1;
+    pid_t wr;
+    while ((wr = waitpid(pid, &st, 0)) < 0 && errno == EINTR) {}
+    if (wr < 0) {
+        ble_logf("W", "spawn_daemon: waitpid(%d) failed: %s (continuing)", (int)pid, strerror(errno));
+    } else if (!WIFEXITED(st) || WEXITSTATUS(st) != 0) {
+        ble_logf("E", "spawn_daemon: child failed (status=%d)", st);
+        return -1;
+    }
 
     /* Attend que le daemon prenne ble.lock et écrive ble.pid / ble.state (format pid=<PID>) */
-    int64_t deadline = ble_mono_ms() + 2000;
+    int64_t deadline = ble_mono_ms() + 5000;
     int seen_running = 0;
     while (ble_mono_ms() < deadline) {
         pid_t dpid = -1;
@@ -1188,6 +1220,7 @@ static int spawn_daemon(const char *self) {
             return 0;
         }
         if (seen_running && !running) {
+            ble_logf("E", "spawn_daemon: daemon exited early");
             break;
         }
         usleep(25000);
@@ -1199,6 +1232,7 @@ static int spawn_daemon(const char *self) {
         }
         return 0;
     }
+    ble_logf("E", "spawn_daemon: timeout waiting for daemon (bin=%s)", bin);
     unlink(BLE_STATE_FILE);
     unlink(BLE_PID_FILE);
     return -1;
@@ -1221,18 +1255,21 @@ int main(int argc, char **argv) {
     if (strcmp(cmd, "daemon") == 0) return run_daemon();
     if (strcmp(cmd, "stop") == 0) {
         int ctl = acquire_ctl_lock();
+        set_persistent_enabled(0);
         int rc = stop_running();
         release_ctl_lock(ctl);
         return rc;
     }
     if (strcmp(cmd, "start") == 0) {
         int ctl = acquire_ctl_lock();
+        set_persistent_enabled(1);
         pid_t pid = -1;
         int rc;
         if (is_daemon_running(&pid)) {
             heal_state_if_missing(pid);
             rc = 0;
         } else {
+            set_persistent_enabled(1);
             rc = spawn_daemon(argv[0]);
         }
         release_ctl_lock(ctl);
@@ -1242,8 +1279,25 @@ int main(int argc, char **argv) {
         int ctl = acquire_ctl_lock();
         int rc;
         if (is_daemon_running(NULL)) {
+            set_persistent_enabled(0);
             rc = stop_running();
         } else {
+            set_persistent_enabled(1);
+            rc = spawn_daemon(argv[0]);
+        }
+        release_ctl_lock(ctl);
+        return rc;
+    }
+    if (strcmp(cmd, "autostart") == 0 || strcmp(cmd, "boot") == 0) {
+        signal(SIGCHLD, SIG_DFL);
+        if (!get_persistent_enabled()) return 0;
+        int ctl = acquire_ctl_lock();
+        pid_t pid = -1;
+        int rc = 0;
+        if (is_daemon_running(&pid)) {
+            heal_state_if_missing(pid);
+        } else {
+            ble_logf("I", "autostart: restoring persistent BLE bridge state");
             rc = spawn_daemon(argv[0]);
         }
         release_ctl_lock(ctl);
