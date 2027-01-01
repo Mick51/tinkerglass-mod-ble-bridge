@@ -1,31 +1,35 @@
 # Tinkerglass BLE Bridge (`mick51_ble_bridge`)
 
-Mod [Tinkerglass](https://tinkerglass.org/) pour **DJI Goggles 3** (`zv902`) exposant un serveur GATT Bluetooth LE léger (sans D-Bus, sans toucher à la configuration Wi-Fi) pour piloter et inspecter la configuration des mods depuis l'application Android compagnon.
+[Tinkerglass](https://tinkerglass.org/) mod for **DJI Goggles 3** (`zv902`) exposing a lightweight Bluetooth LE GATT server (no D-Bus, without touching the Wi-Fi configuration) to control and inspect mod configurations from the companion Android app.
 
-![Aperçu de l'application Android TG BLE Bridge](docs/screenshot-android.png)
+![TG BLE Bridge Android App Preview](docs/screenshot-android.png)
 
-## Fonctionnalités
+## Compatibility
 
-* **Contrôle BLE / HCI :** chargement de `sprdbt_tty.ko`, gestion de `rfkill0` et `hciattach` sur `/dev/ttyBT0`, verrouillage automatique de sécurité pendant l'armement (`DuOSDCommonStatus` via `CoreRoot__DoesNeedUpdate`).
-* **Télémétrie Goggles 3 :**
-  * Batterie et état de charge (parsing des logs `DUSS70` / `DUSS7F` avec arbitrage `charge_state[2]` → `bat_chg = 1`).
-  * Espace libre/total des mods sur `/vendor`.
-  * Mémoire vive disponible (`MemAvailable` via `/proc/meminfo`).
-* **Configuration des mods :** lecture des schémas installés (avec masquage des champs secrets) et application des changements via `tgd config set`.
-* **Intégration UI Goggles :** interrupteur **BLE Bridge** dans le menu et carte d'état en direct sur l'accueil (`ble.state` au format `pid=<PID>`).
+> **Note:** This mod has **only been tested on the DJI Goggles 3 (`zv902`)**. It has not been tested on the DJI Goggles 2 or Goggles N3, and it is unknown whether it works in the same way (or whether Bluetooth hardware/support is available on those models).
+
+## Features
+
+* **BLE / HCI Control:** loads `sprdbt_tty.ko`, manages `rfkill0` and `hciattach` on `/dev/ttyBT0`, and provides an automatic safety lock while armed (`DuOSDCommonStatus` via `CoreRoot__DoesNeedUpdate`).
+* **Goggles 3 Telemetry:**
+  * Battery level and charging state (parses `DUSS70` / `DUSS7F` logs with `charge_state[2]` → `bat_chg = 1` arbitration).
+  * Free/total mod storage space on `/vendor`.
+  * Available RAM (`MemAvailable` via `/proc/meminfo`).
+* **Mod Configuration:** reads installed schemas (with secret fields masked) and applies changes via `tgd config set`.
+* **Goggles UI Integration:** **BLE Bridge** toggle switch in the menu and live status card on the home screen (`ble.state` in `pid=<PID>` format).
 
 ## Architecture
 
-* `mod.json` — manifeste et déclaration des capacités / options du mod.
-* `PROTOCOL.md` — spécification du protocole BLE / GATT.
-* `src/bridge_main.c` — boucle principale, télémétrie (batterie, stockage, RAM), gestion des logs et cycle de vie.
-* `src/bridge_gatt.c` — serveur GATT BLE, authentification PIN et échanges de trames.
-* `src/bridge_hci.c` — initialisation et pilotage de l'interface HCI / UART.
-* `src/bridge_cfg.c` — lecture des schémas et écriture de configuration.
-* `src/bridge_common.h` & `src/bridge_proto.h` — structures partagées et constantes protocole.
-* `src/flight_watch.c` — surveillance de l'état de vol / armement.
+* `mod.json` — manifest and declaration of mod capabilities / options.
+* `PROTOCOL.md` — BLE / GATT protocol specification.
+* `src/bridge_main.c` — main loop, telemetry (battery, storage, RAM), logging, and lifecycle management.
+* `src/bridge_gatt.c` — BLE GATT server, PIN authentication, and frame exchange.
+* `src/bridge_hci.c` — HCI / UART interface initialization and control.
+* `src/bridge_cfg.c` — schema reading and configuration writing.
+* `src/bridge_common.h` & `src/bridge_proto.h` — shared structures and protocol constants.
+* `src/flight_watch.c` — flight / arming state monitoring.
 
-## Déploiement (développement)
+## Deployment (Development)
 
 ```powershell
 $env:PATH += ";D:\adb"
