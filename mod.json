@@ -5,55 +5,107 @@
     "zv902": "1.0.1600"
   },
   "sdk": "^1.0.0",
-  "id": "template",
-  "name": "Template",
-  "version": "1.0.2",
-  "summary": "Starting point for new mods: a setting, a libc hook, a menu entry and a row on Home.",
-  "description": "A minimal standalone tinkerglass mod showing how to read settings, interpose a libc call inside dji_glasses, register a More-menu callback, and publish live status to the goggles' Home screen and mod page.",
+  "id": "mick51_ble_bridge",
+  "name": "BLE Bridge",
+  "version": "0.1.0",
+  "summary": "Edit installed mod settings over Bluetooth LE with a 4-digit PIN and automatic flight lockout.",
+  "description": "Runs a standalone Bluetooth LE GATT bridge alongside Wi-Fi mods (such as Screen Cast or Airdrop). Protects access with a 4-digit PIN and rate limiting, exposes the installed settings schema (excluding secrets), writes changes through tinkerglass's single config writer, and automatically disables Bluetooth whenever a connected aircraft's motors are running.",
   "authors": [
     {
-      "name": "tinkerglass",
-      "github": "https://github.com/tinkerglass-org"
+      "name": "Mick51",
+      "github": "https://github.com/Mick51"
     }
   ],
   "license": "AGPL-3.0-or-later",
   "maturity": "alpha",
   "default": false,
-  "requires": {
-    "core.menu": "^1.0.0"
-  },
   "capabilities": [
-    "interposes open() in dji_glasses to log UI bitmap opens when enabled",
-    "adds a Template entry to the More menu and a live status row on Home"
+    "loads sprdbt_tty.ko, toggles rfkill0 and runs hciattach on /dev/ttyBT0 while enabled",
+    "runs a background Bluetooth LE GATT server without using D-Bus or touching Wi-Fi configuration",
+    "reads DuOSDCommonStatus connected/motor-up state inside dji_glasses via CoreRoot__DoesNeedUpdate to lock Bluetooth while armed",
+    "reads the installed settings schema (hiding secret fields) and applies edits via tgd config set",
+    "adds a BLE Bridge toggle to the More menu and a live status card on Home"
   ],
   "build": {
     "preload": {
       "src": [
-        "template.c"
-      ],
-      "cflags": [
-        "-U_FORTIFY_SOURCE"
+        "src/flight_watch.c"
       ]
+    },
+    "bins": {
+      "ble_bridge": {
+        "src": [
+          "src/bridge_*.c"
+        ]
+      }
     }
   },
+  "menu": [
+    {
+      "label": "BLE Bridge",
+      "subtitle": "Configure mods over BLE (PIN protected)",
+      "run": "ble_bridge",
+      "args": ["toggle"],
+      "priority": 270,
+      "kind": "toggle",
+      "state": "mick51_ble_bridge/ble.state"
+    }
+  ],
   "config": {
-    "watch_opens": {
+    "pin": {
+      "type": "string",
+      "label": "4-digit PIN",
+      "default": "",
+      "live": true,
+      "secret": true,
+      "help": "Exactly 4 digits required to connect over BLE. Leave empty to generate a random PIN on first start."
+    },
+    "rearm_delay": {
+      "type": "int",
+      "label": "Re-enable delay after disarm",
+      "default": 5,
+      "min": 2,
+      "max": 30,
+      "step": 1,
+      "unit": "s",
+      "live": true,
+      "help": "Seconds the aircraft must stay disarmed before Bluetooth advertising resumes."
+    },
+    "read_only": {
       "type": "bool",
-      "label": "Log opens of UI pictures",
+      "label": "Read-only mode",
       "default": false,
-      "help": "Write a debug log line whenever the stock UI opens an extern_bitmap file."
+      "live": true,
+      "help": "Allow reading installed mods and settings over BLE while refusing all writes."
+    },
+    "device_name": {
+      "type": "string",
+      "label": "Bluetooth device name",
+      "default": "",
+      "live": true,
+      "help": "Custom BLE name (up to 20 printable ASCII chars). Leave empty to use the default TG-G3-XXXX name. Advertising updates once disconnected."
     }
   },
   "home": {
-    "glyph": "settings",
-    "idle": "Not loaded",
-    "hint": "Start it from the web app"
+    "order": 40,
+    "glyph": "signal",
+    "idle": "Off",
+    "hint": "PIN protected; auto-locks while armed",
+    "card": true,
+    "footer": "BLE Bridge",
+    "pills": ["signal"],
+    "logs": [
+      {
+        "label": "BLE Bridge",
+        "file": "ble_bridge.log"
+      }
+    ]
   },
   "page": {
     "status": true
   },
   "links": {
-    "source": "https://github.com/tinkerglass-org/tinkerglass-mod-template",
-    "issues": "https://github.com/tinkerglass-org/tinkerglass-mod-template/issues"
+    "source": "https://github.com/Mick51/tinkerglass-mod-ble-bridge",
+    "issues": "https://github.com/Mick51/tinkerglass-mod-ble-bridge/issues"
   }
 }
