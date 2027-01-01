@@ -19,6 +19,7 @@
 #define BLE_STATE_FILE      BLE_RUN_DIR "/ble.state"
 #define BLE_FLIGHT_SOCK     BLE_RUN_DIR "/flight.sock"
 #define BLE_PIN_FILE        BLE_DATA_DIR "/generated_pin"
+#define BLE_ENABLED_FILE    BLE_DATA_DIR "/enabled"
 #define BLE_LOG_FILE        BLE_RUN_DIR "/ble_bridge.log"
 
 /* Tailles alignées sur device/runtime/common/tgc.h */
