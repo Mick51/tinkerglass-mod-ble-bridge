@@ -2,7 +2,7 @@
 
 [Tinkerglass](https://tinkerglass.org/) mod for **DJI Goggles 3** (`zv902`) exposing a lightweight Bluetooth LE GATT server (no D-Bus, without touching the Wi-Fi configuration) to control and inspect mod configurations from the companion Android app.
 
-![TG BLE Bridge Android App Preview](docs/screenshot-android.png)
+![TG BLE Bridge Android App Preview](docs/screenshot-android.jpg)
 
 ## Compatibility
 
