@@ -34,6 +34,9 @@
 ```powershell
 $env:PATH += ";D:\adb"
 $env:ANDROID_SERIAL = "<SERIAL_GOGGLES>"
+
+<img width="946" height="2048" alt="957156371_1855575169026818_6756394125812355155_n" src="https://github.com/user-attachments/assets/08b1cb53-d930-45ed-830b-cfde61ec71ca" />
+
 cd C:\Users\naudc\tinkerglass
 
 pnpm tg dev check --dir=mods-external/mick51_ble_bridge --target=g3
